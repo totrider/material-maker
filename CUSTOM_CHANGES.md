@@ -25,6 +25,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** new optional parameters `custom_width` and `custom_height` (float, 0 to 16384, default 0). When both are above 0 they replace `Size`; otherwise behaviour is unchanged. New helpers `get_custom_size()` and `get_render_size(override_size)`; `export_material()` uses them; `$resolution` in the file name becomes `WxH` for custom sizes. Old graphs load and export as before (the parameters are absent or 0).
 - **Checked:** a 384 x 64 export and a 256 x 1 RGBA export (alpha preserved), compared pixel for pixel with the same images produced by other means: identical.
 
+### C4. Export node waits for buffer nodes to be rendered (command line)
+- **File:** `addons/material_maker/engine/nodes/gen_export.gd`, in `export_material`.
+- **Problem:** the Material node waits for the render queue (`mm_deps.get_render_queue_size()`) before writing its textures; the Export node did not. On the command line the graph is freshly loaded, so Export nodes downstream of buffer nodes (blur, normal map, anything buffered) read empty buffers: flat normal maps and washed-out colours, while the Material node's own files in the same run were correct.
+- **Change:** the same wait loop as the Material node, before rendering the source.
+- **Checked:** headless export of a brick material: the Export nodes' Color and NormalGL now match the Material node's own albedo and normal, and match the earlier GUI export value for value range (R 89-205, normal R 1-251).
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.
