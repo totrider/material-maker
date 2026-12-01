@@ -31,6 +31,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** the same wait loop as the Material node, before rendering the source.
 - **Checked:** headless export of a brick material: the Export nodes' Color and NormalGL now match the Material node's own albedo and normal, and match the earlier GUI export value for value range (R 89-205, normal R 1-251).
 
+### C5. Export node writes nothing for an unconnected normal conversion
+- **File:** `addons/material_maker/engine/nodes/gen_export.gd`, in `export_material`.
+- **Problem:** a "Convert Normal Map" node with nothing connected still outputs a flat default normal, so an export part that converts normals (our `Export_Standard_v1`) always wrote a useless flat `_NormalGL` file, even for materials without a normal map.
+- **Change:** if the Export node's source is a Convert Normal Map node whose own input is unconnected, nothing is written (same as any other unconnected export input).
+- **Checked:** brick material with the normal input disconnected writes Color and Roughness only; with it connected, NormalGL is written as before.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.

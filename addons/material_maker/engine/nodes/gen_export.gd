@@ -107,6 +107,9 @@ func interpret_file_name(file_name : String, path : String = "") -> String:
 func export_material(prefix : String, _profile : String, size : int = 0, command_line : bool = false) -> void:
 	var render_size : Vector2i = get_render_size(size)
 	var source = get_source(0)
+	# A normal map conversion with nothing connected still outputs a flat default; that is not a real map, write nothing
+	if source != null and source.generator.get_type_name() == "Convert Normal Map" and source.generator.get_source(0) == null:
+		source = null
 	if source != null:
 		# Like the Material node: wait until buffer nodes upstream have been rendered, otherwise (command line) they are read empty
 		if mm_deps.get_render_queue_size() > 0:
