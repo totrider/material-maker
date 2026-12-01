@@ -20,6 +20,23 @@ func get_image_size() -> int:
 		rv = int(pow(2, TEXTURE_SIZE_DEFAULT))
 	return rv
 
+# Optional exact size. When Width and Height are both above 0 they replace Size, so the export can be any
+# rectangle (not only a power-of-two square), e.g. a 384 x 64 cubemap strip. Both 0 = the old behaviour.
+func get_custom_size() -> Vector2i:
+	var w : int = int(parameters.get("custom_width", 0))
+	var h : int = int(parameters.get("custom_height", 0))
+	if w > 0 and h > 0:
+		return Vector2i(w, h)
+	return Vector2i(0, 0)
+
+# override_size is the square size forced by the caller (command line --size); an exact custom size wins over it
+func get_render_size(override_size : int = 0) -> Vector2i:
+	var c : Vector2i = get_custom_size()
+	if c.x > 0:
+		return c
+	var s : int = override_size if override_size > 0 else get_image_size()
+	return Vector2i(s, s)
+
 func get_type() -> String:
 	return "export"
 
@@ -44,6 +61,10 @@ func get_parameter_defs() -> Array:
 		"""
 	return [
 			{ name="size", label="Size", type="size", first=4, last=13, default=10 },
+			{ name="custom_width", label="Width", type="float", min=0, max=16384, step=1, default=0,
+				longdesc="Exact width in pixels. When Width and Height are both above 0 they replace Size (any rectangle, not only power-of-two squares)." },
+			{ name="custom_height", label="Height", type="float", min=0, max=16384, step=1, default=0,
+				longdesc="Exact height in pixels. See Width." },
 			{ name="format", label="Format", default=0, type="enum", values=[
 				{ name="PNG" }, { name="JPG" }, { name="WEBP" }, { name="EXR" },
 			]},
@@ -79,15 +100,15 @@ func interpret_file_name(file_name : String, path : String = "") -> String:
 	while graph_node.get_parent() is MMGenBase:
 		graph_node = graph_node.get_parent()
 	
-	var resolution : String = str(get_image_size())
+	var custom : Vector2i = get_custom_size()
+	var resolution : String = ("%dx%d" % [custom.x, custom.y]) if custom.x > 0 else str(get_image_size())
 	return MMLoader.interpret_file_name(file_name, path, "."+get_image_format(), graph_node, additional_ids, resolution)
 
 func export_material(prefix : String, _profile : String, size : int = 0, command_line : bool = false) -> void:
-	if size == 0:
-		size = get_image_size()
+	var render_size : Vector2i = get_render_size(size)
 	var source = get_source(0)
 	if source != null:
-		var texture : MMTexture = await source.generator.render_output_to_texture(source.output_index, Vector2i(size, size))
+		var texture : MMTexture = await source.generator.render_output_to_texture(source.output_index, render_size)
 		if parameters.suffix != "":
 			var filename : String = interpret_file_name(parameters.suffix, prefix.get_base_dir())
 			await texture.save_to_file(prefix.get_base_dir().path_join(filename))

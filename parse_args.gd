@@ -100,7 +100,13 @@ func _ready():
 	var args : PackedStringArray = OS.get_cmdline_args()
 	if ("--export" in args) or ("--export-material" in args):
 		print("Exporting...")
-		var image_size : int = 2048
+		# mm_renderer creates its rendering device on a separate thread and nothing waits for it. The app has a splash
+		# screen that gives it time, but here the graph is loaded on the first frame, so buffer nodes compiled their
+		# shaders with a null device (a script error in the editor build, an access violation in the release build).
+		while mm_renderer.rendering_device == null:
+			await get_tree().process_frame
+		# 0 = each Export node and the Material node use their own size (as in the app); --size N still overrides it
+		var image_size : int = 0
 		var dir : DirAccess = DirAccess.open(".")
 		print("Current dir: ", dir.get_current_dir())
 		var target : String = "Godot/Godot 4 Standard"

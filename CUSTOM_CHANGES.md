@@ -1,0 +1,39 @@
+# Custom changes to this fork
+
+This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MIT license, Copyright (c) 2018-present Rodolphe Suescun and contributors; see `LICENSE.md`). Everything not listed here is unmodified upstream code.
+
+- **Base:** upstream tag `1.8` (Godot 4.7.2, `config/features` 4.7).
+- **Branch holding our changes:** `dragon-custom`. Remote `upstream` = the official repository, `origin` = our fork.
+- **Rule:** every difference from upstream gets an entry below (what, why, where, how it was checked), so a merge conflict can be resolved by reading this file.
+
+## Changes
+
+### C1. Command-line export waits for the rendering device (crash fix)
+- **File:** `parse_args.gd`, in `_ready`, export branch.
+- **Problem:** `mm_renderer` (autoload `multi_renderer.gd`) creates its `RenderingDevice` on a separate thread in `initialize_rendering_thread()`, and nothing waits for it. The app's splash screen gives it time; the command-line entry loads the graph on the first frame, so the first buffer node compiles its compute shader with `mm_renderer.rendering_device == null` (`pipeline.gd: do_compile_shader`, "Cannot call method 'shader_compile_spirv_from_source' on a null value"). The editor build logs that and continues; the release build crashes with an access violation (0xC0000005), so `material_maker --export-material ...` never worked on the affected machine.
+- **Change:** `while mm_renderer.rendering_device == null: await get_tree().process_frame` before any graph is loaded.
+- **Checked:** headless export of the bundled `bricks.ptex` and of several graphs: exit code 0, no script error, correct images.
+
+### C2. Command-line export keeps each Export node's own size
+- **File:** `parse_args.gd`, `image_size` default.
+- **Problem:** the default `image_size` was 2048 and was passed to every Export node, overriding their own sizes in command-line mode (the app passes 0).
+- **Change:** default 0 (each node and the Material node use their own size, as in the app). `--size N` still overrides.
+
+### C3. Export node: optional exact Width and Height
+- **File:** `addons/material_maker/engine/nodes/gen_export.gd`.
+- **Problem:** the node renders `Vector2i(size, size)` with `size` a power-of-two exponent, so it cannot write non-square or non-power-of-two images.
+- **Change:** new optional parameters `custom_width` and `custom_height` (float, 0 to 16384, default 0). When both are above 0 they replace `Size`; otherwise behaviour is unchanged. New helpers `get_custom_size()` and `get_render_size(override_size)`; `export_material()` uses them; `$resolution` in the file name becomes `WxH` for custom sizes. Old graphs load and export as before (the parameters are absent or 0).
+- **Checked:** a 384 x 64 export and a 256 x 1 RGBA export (alpha preserved), compared pixel for pixel with the same images produced by other means: identical.
+
+## Running
+- **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
+- **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.
+- The first run imports assets into `.godot/` (a few minutes, git-ignored). Godot rewrites some `.import` files with different line endings; restore them with `git checkout -- '*.import'` before merging.
+
+## Updating from upstream
+1. `git fetch upstream --tags`
+2. Check whether upstream changed our files: `git diff <old tag> <new tag> -- parse_args.gd addons/material_maker/engine/nodes/gen_export.gd`. If upstream fixed C1/C2/C3 itself, drop our version of that change.
+3. Check the new release's Godot version in `project.godot` (`config/features`) and use a matching editor.
+4. On a scratch branch: `git merge <new tag>` (or rebase `dragon-custom` onto it), resolve conflicts using the entries above.
+5. Re-run the checks: a headless export must exit 0 with no script error, and an Export node with Width and Height must write that exact size.
+6. Update this file (base tag, any change that moved or was dropped).
