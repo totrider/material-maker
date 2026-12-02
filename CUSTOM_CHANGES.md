@@ -59,7 +59,13 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Files:** new `material_maker/widgets/segmented_toggle/segmented_toggle.gd`; `material_maker/nodes/generic/generic.gd` (`create_parameter_control`, the `boolean` branch).
 - **Problem:** a check box in a node's parameter list looked rough next to the grey sliders and did not read as a feature switch.
 - **Change:** boolean parameters are drawn as a two-segment switch, "On" on the left and "Off" on the right, the active half filled, filling the value column. The control is still a `CheckBox` (same `toggled` signal and `button_pressed`), only its drawing is replaced, so all existing check-box handling keeps working. It is drawn with the `MM_NodeFloatEdit` style boxes, so it follows the theme. Applies to every boolean parameter shown in a node (also stock ones such as Normal Map's Buffer).
-- **Checked:** rendered both states off-screen with the default theme (a small SceneTree script) and looked at the image. In the app: pending.
+- **Checked:** rendered both states off-screen with the default theme (a small SceneTree script) and looked at the image; also rendered a real node (see C10). In the app: pending.
+
+### C10. A section's first-row switch folds the section
+- **File:** `material_maker/nodes/generic/generic.gd`, in `update_node` (`fold_groups`).
+- **Problem:** settings of a switched-off feature still took up rows in the node.
+- **Change:** when a boolean parameter is the first row after a section header (C7), the remaining rows of that section are hidden while it is off and the node shrinks; switching it on shows them again. Rows that carry an input or output port are never hidden. Booleans elsewhere do not fold anything.
+- **Checked:** built the real node UI for a part with sections off-screen (SceneTree script with a stand-in GraphEdit) and rendered it with a feature on and off: the section's rows disappear and the node gets shorter. In the app: pending.
 
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.

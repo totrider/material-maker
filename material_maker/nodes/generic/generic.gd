@@ -532,6 +532,10 @@ func update_node() -> void:
 		var previous_focus = null
 		var first_focus = null
 		var property_labels := []
+		# Custom (C10): a boolean that is the first row of a section folds the rest of that section when it is off
+		var fold_groups : Array = []
+		var fold_current = null
+		var after_section : bool = false
 		for p in generator.get_parameter_defs():
 			if !p.has("name") or !p.has("type"):
 				continue
@@ -594,6 +598,16 @@ func update_node() -> void:
 				control.size_flags_horizontal = SIZE_EXPAND | SIZE_FILL
 				if hsizer != null:
 					hsizer.add_child(control)
+				if is_section:
+					fold_current = null
+					after_section = true
+				else:
+					if after_section and p.type == "boolean" and control is CheckBox:
+						fold_current = { toggle = control, rows = [] }
+						fold_groups.append(fold_current)
+					elif fold_current != null and hsizer != null and not (hsizer in fold_current.rows) and hsizer != fold_current.toggle.get_parent():
+						fold_current.rows.append(hsizer)
+					after_section = false
 				if not is_section:
 					if previous_focus != null:
 						previous_focus.focus_next = control.get_path()
@@ -632,6 +646,18 @@ func update_node() -> void:
 			previous_focus.focus_next = first_focus.get_path()
 			first_focus.focus_previous = previous_focus.get_path()
 		initialize_properties()
+		# Custom (C10): apply and wire the section folding. Rows that carry a port are never hidden.
+		var port_rows : int = max(generator.get_input_defs().size(), generator.get_output_defs().size())
+		for group in fold_groups:
+			var rows : Array = group.rows.filter(func(r): return r.get_index() >= port_rows)
+			var toggle : CheckBox = group.toggle
+			var apply_fold := func(on : bool):
+				for r in rows:
+					if is_instance_valid(r):
+						r.visible = on
+				set_deferred("size", Vector2.ZERO)
+			toggle.toggled.connect(apply_fold)
+			apply_fold.call(toggle.button_pressed)
 	
 	# Outputs
 	var outputs = generator.get_output_defs()
