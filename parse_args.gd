@@ -95,10 +95,24 @@ func export_files(files, output_dir, target, target_file, image_size) -> void:
 		print(",\n".join(export_list))
 	get_tree().quit()
 
+func _hide_export_window() -> void:
+	# Custom (C8): a command-line export needs a window (it needs a rendering device, so --headless is not possible),
+	# but nothing is shown in it. It appeared as a small square in the middle of the screen during every export.
+	# Keep it off-screen, never focused, and out of the taskbar.
+	var args : PackedStringArray = OS.get_cmdline_args()
+	if ("--export" in args) or ("--export-material" in args):
+		var w : Window = get_window()
+		w.unfocusable = true
+		w.position = Vector2i(-20000, -20000)
+
+func _enter_tree():
+	_hide_export_window()
+
 func _ready():
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	var args : PackedStringArray = OS.get_cmdline_args()
 	if ("--export" in args) or ("--export-material" in args):
+		_hide_export_window()
 		print("Exporting...")
 		# mm_renderer creates its rendering device on a separate thread and nothing waits for it. The app has a splash
 		# screen that gives it time, but here the graph is loaded on the first frame, so buffer nodes compiled their

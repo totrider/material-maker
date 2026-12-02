@@ -49,6 +49,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** a new remote widget type `"section"` (JSON: `{"name": "sec_x", "label": "Bricks", "type": "section"}`, no `linked_widgets`). It is exposed as a parameter of type `section` with default 0 and drawn as a header row: the label in an accent colour and a separator line where the value would be. It is not a parameter control (not in `controls`, not in the focus chain, no value handling). Without this change the stock app prints "Unsupported widget" and stops listing the parameters after the first section widget.
 - **Checked:** headless export of a graph containing a part with sections is unchanged and correct; in the app (2026-12-02) the headers show as labelled separator rows with no value box.
 
+### C8. Command-line export keeps its window off-screen
+- **File:** `parse_args.gd` (`_hide_export_window`, called from `_enter_tree` and at the start of the export branch of `_ready`).
+- **Problem:** a command-line export cannot run with `--headless` (it needs a rendering device), so the process shows its window: a 64 x 64 square in the middle of the main monitor during every export. Godot 4 has no `--no-window` option.
+- **Change:** in export mode the window is moved to (-20000, -20000) and made unfocusable. The normal app start is not affected.
+- **Checked:** listing the export process's visible windows during a run: the 64 x 64 window is at -20000,-20000; only the initial 1 x 1 transparent window is at the screen centre for the first moments. Export output unchanged (same files).
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.
