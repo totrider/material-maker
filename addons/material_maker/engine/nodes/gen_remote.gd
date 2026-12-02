@@ -112,6 +112,9 @@ func get_parameter_defs() -> Array:
 				p.label = w.label
 			"named_parameter":
 				p = { name=w.name, label=w.label, type="float", min=w.min, max=w.max, step=w.step, default=w.default }
+			"section":
+				# Custom (C7): a header row without a value, used to group parameters
+				p = { name=w.name, label=w.label, type="section", default=0 }
 			_:
 				print("Unsupported widget of type "+str(w.type))
 				break

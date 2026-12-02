@@ -15,6 +15,9 @@ var remote_linked_meta : Dictionary[String, Dictionary]
 
 const SETTINGS_NODE_CLOSE_BUTTON := "node_close_button"
 
+## Custom (C6): upper limit for the parameter label column of a node (upstream: 100)
+const MAX_PARAM_LABEL_WIDTH := 400
+
 const GENERIC_ICON : Texture2D = preload("res://material_maker/icons/add_generic.tres")
 
 
@@ -170,6 +173,8 @@ static func update_control_from_parameter(parameter_controls : Dictionary, p : S
 			var lattice : MMLattice = MMLattice.new()
 			lattice.deserialize(v)
 			o.value = lattice
+		elif o is HSeparator:
+			pass # Custom (C7): section header, no value
 		else:
 			print("unsupported widget "+str(o))
 
@@ -221,6 +226,8 @@ static func initialize_controls_from_generator(control_list, gen, object) -> voi
 			o.connect("updated",Callable(object,"_on_pixels_changed").bind( o.name ))
 		elif o is Button and o.scene_file_path == "res://material_maker/widgets/lattice_edit/lattice_edit.tscn":
 			o.connect("updated",Callable(object,"_on_lattice_changed").bind( o.name ))
+		elif o is HSeparator:
+			pass # Custom (C7): section header, no value
 		else:
 			print("unsupported widget "+str(o))
 
@@ -364,6 +371,10 @@ static func create_parameter_control(p : Dictionary, accept_float_expressions : 
 		if p.has("filters"):
 			for f in p.filters:
 				control.add_filter(f)
+	elif p.type == "section":
+		# Custom (C7): a header row; the separator line fills the value column
+		control = HSeparator.new()
+		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	control.tooltip_text = get_parameter_tooltip(p)
 	MMGraphNodeRemote.setup_linked_control_callbacks(control, true)
 	return control
@@ -529,7 +540,10 @@ func update_node() -> void:
 				var first : bool = true
 				control.name = label
 				restore_remote_metadata(control)
-				controls[control.name] = control
+				# Custom (C7): a "section" header has no value, so it is not a parameter control
+				var is_section : bool = p.type == "section"
+				if not is_section:
+					controls[control.name] = control
 				if p.has("label"):
 					label = p.label
 				var result = regex.search(label)
@@ -564,6 +578,8 @@ func update_node() -> void:
 					label_widget.text = label
 					property_labels.append(label_widget)
 					label_widget.theme_type_variation = "MM_NodePropertyLabel"
+					if is_section:
+						label_widget.add_theme_color_override("font_color", Color(0.98, 0.78, 0.38))
 					if first:
 						var replace : Control = hsizer.get_child(1)
 						hsizer.remove_child(replace)
@@ -577,15 +593,20 @@ func update_node() -> void:
 				control.size_flags_horizontal = SIZE_EXPAND | SIZE_FILL
 				if hsizer != null:
 					hsizer.add_child(control)
-				if previous_focus != null:
-					previous_focus.focus_next = control.get_path()
-					control.focus_previous = previous_focus.get_path()
-				else:
-					first_focus = control
-				previous_focus = control
+				if not is_section:
+					if previous_focus != null:
+						previous_focus.focus_next = control.get_path()
+						control.focus_previous = previous_focus.get_path()
+					else:
+						first_focus = control
+					previous_focus = control
 		
-		var param_label_width = property_labels.reduce(func(accum, label): return max(accum, label.size.x), 0)
-		param_label_width = min(100, param_label_width)
+		# Custom (C6): upstream capped this at 100 px and then trimmed long labels with "...".
+		# Now the cap is only a sanity limit, so a node grows to fit its longest label and keeps
+		# its default width when every label is short. The width is the label's minimum size,
+		# which is its full text width (the ellipsis setting below is applied after this).
+		var param_label_width = property_labels.reduce(func(accum, label): return max(accum, label.get_minimum_size().x), 0)
+		param_label_width = min(MAX_PARAM_LABEL_WIDTH, param_label_width)
 		
 		var input_label_width : int = 0
 		input_label_width = get_children().reduce(

@@ -37,6 +37,18 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** if the Export node's source is a Convert Normal Map node whose own input is unconnected, nothing is written (same as any other unconnected export input).
 - **Checked:** brick material with the normal input disconnected writes Color and Roughness only; with it connected, NormalGL is written as before.
 
+### C6. Node parameter labels grow the node instead of being trimmed
+- **File:** `material_maker/nodes/generic/generic.gd`, in `update_node` (the label column width) and a new constant `MAX_PARAM_LABEL_WIDTH`.
+- **Problem:** the width of the parameter label column was capped at 100 px (`min(100, ...)`) and longer labels were then trimmed with "..." (e.g. "Bricks: Gap w..."), so nodes with long control names (our library parts) could not be read, and the node cannot be widened by hand.
+- **Change:** the column width is the longest label's minimum size (its full text width), capped at `MAX_PARAM_LABEL_WIDTH` = 400 as a sanity limit. A node whose labels are short keeps its old width; a node with a long label grows to fit it. The trim-with-ellipsis stays as a fallback beyond 400 px.
+- **Checked:** in the app (2026-12-02): a node with long parameter labels shows every label in full and widens to fit.
+
+### C7. Section headers in a node's parameter list
+- **Files:** `addons/material_maker/engine/nodes/gen_remote.gd` (`get_parameter_defs`, new `"section"` widget type) and `material_maker/nodes/generic/generic.gd` (`create_parameter_control`, `update_node`, `initialize_controls_from_generator`, `update_control_from_parameter`).
+- **Problem:** a Parameters (remote) node could only expose controls, so a part with many settings (our Layout Select: general styling plus the shape settings of several layouts) was one long unorganised list.
+- **Change:** a new remote widget type `"section"` (JSON: `{"name": "sec_x", "label": "Bricks", "type": "section"}`, no `linked_widgets`). It is exposed as a parameter of type `section` with default 0 and drawn as a header row: the label in an accent colour and a separator line where the value would be. It is not a parameter control (not in `controls`, not in the focus chain, no value handling). Without this change the stock app prints "Unsupported widget" and stops listing the parameters after the first section widget.
+- **Checked:** headless export of a graph containing a part with sections is unchanged and correct; in the app (2026-12-02) the headers show as labelled separator rows with no value box.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.
