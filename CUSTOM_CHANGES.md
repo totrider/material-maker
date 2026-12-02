@@ -55,6 +55,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** in export mode the window is moved to (-20000, -20000) and made unfocusable. The normal app start is not affected.
 - **Checked:** listing the export process's visible windows during a run: the 64 x 64 window is at -20000,-20000; only the initial 1 x 1 transparent window is at the screen centre for the first moments. Export output unchanged (same files).
 
+### C9. Boolean parameters in nodes are an On / Off segmented switch
+- **Files:** new `material_maker/widgets/segmented_toggle/segmented_toggle.gd`; `material_maker/nodes/generic/generic.gd` (`create_parameter_control`, the `boolean` branch).
+- **Problem:** a check box in a node's parameter list looked rough next to the grey sliders and did not read as a feature switch.
+- **Change:** boolean parameters are drawn as a two-segment switch, "On" on the left and "Off" on the right, the active half filled, filling the value column. The control is still a `CheckBox` (same `toggled` signal and `button_pressed`), only its drawing is replaced, so all existing check-box handling keeps working. It is drawn with the `MM_NodeFloatEdit` style boxes, so it follows the theme. Applies to every boolean parameter shown in a node (also stock ones such as Normal Map's Buffer).
+- **Checked:** rendered both states off-screen with the default theme (a small SceneTree script) and looked at the image. In the app: pending.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.

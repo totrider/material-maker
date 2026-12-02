@@ -336,7 +336,8 @@ static func create_parameter_control(p : Dictionary, accept_float_expressions : 
 		control.fit_to_longest_item = false
 		control.add_theme_font_size_override("font_size", 13)
 	elif p.type == "boolean":
-		control = CheckBox.new()
+		# Custom (C9): an On / Off segmented switch instead of a check box (still a CheckBox underneath)
+		control = preload("res://material_maker/widgets/segmented_toggle/segmented_toggle.gd").new()
 		control.theme_type_variation = "MM_NodeCheckbox"
 	elif p.type == "color":
 		control = ColorPickerButton.new()
