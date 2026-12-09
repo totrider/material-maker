@@ -525,10 +525,21 @@ func update_node() -> void:
 			input_labels.append(label_widget)
 		set_slot(index, enable_left, type_left, color_left, false, 0, Color())
 	
+	# Custom (C11): sections marked "column" lay the parameters out in columns below the port rows
+	var use_columns : bool = false
+	var port_row_count : int = max(generator.get_input_defs().size(), generator.get_output_defs().size())
+	
 	# Parameters
 	if !generator.minimized:
 		controls = {}
 		index = -1
+		var column_starts : Array = []
+		for p in generator.get_parameter_defs():
+			if p.has("type") and p.type == "section" and p.has("column") and p.column:
+				use_columns = true
+		if use_columns:
+			# the port rows stay on their own, the parameters start below them
+			index = port_row_count-1
 		var previous_focus = null
 		var first_focus = null
 		var property_labels := []
@@ -601,6 +612,8 @@ func update_node() -> void:
 				if is_section:
 					fold_current = null
 					after_section = true
+					if use_columns and p.has("column") and p.column and hsizer != null:
+						column_starts.append(hsizer)
 				else:
 					if after_section and p.type == "boolean" and control is CheckBox:
 						fold_current = { toggle = control, rows = [] }
@@ -621,6 +634,10 @@ func update_node() -> void:
 		# its default width when every label is short. The width is the label's minimum size,
 		# which is its full text width (the ellipsis setting below is applied after this).
 		var param_label_width = property_labels.reduce(func(accum, label): return max(accum, label.get_minimum_size().x), 0)
+		# Custom (C11): full text width of every label, for the per-column label width
+		var label_text_widths : Dictionary = {}
+		for l in property_labels:
+			label_text_widths[l] = l.get_minimum_size().x
 		param_label_width = min(MAX_PARAM_LABEL_WIDTH, param_label_width)
 		
 		var input_label_width : int = 0
@@ -658,6 +675,49 @@ func update_node() -> void:
 				set_deferred("size", Vector2.ZERO)
 			toggle.toggled.connect(apply_fold)
 			apply_fold.call(toggle.button_pressed)
+		# Custom (C11): move the parameter rows into columns, one wide row below the port rows.
+		# A section marked "column" starts a new column; a section is never split.
+		if use_columns and get_child_count() > port_row_count:
+			var param_rows : Array = []
+			for i in range(port_row_count, get_child_count()):
+				param_rows.append(get_child(i))
+			var columns_box : HBoxContainer = HBoxContainer.new()
+			columns_box.name = "Columns"
+			columns_box.size_flags_horizontal = SIZE_EXPAND | SIZE_FILL
+			columns_box.add_theme_constant_override("separation", 8)
+			var row_separation : int = get_theme_constant("separation", "GraphNode")
+			var column : VBoxContainer = null
+			var column_list : Array = []
+			for r in param_rows:
+				if column == null or r in column_starts:
+					if column != null:
+						columns_box.add_child(VSeparator.new())
+					column = VBoxContainer.new()
+					column.size_flags_horizontal = SIZE_EXPAND | SIZE_FILL
+					column.add_theme_constant_override("separation", row_separation)
+					columns_box.add_child(column)
+					column_list.append(column)
+				remove_child(r)
+				column.add_child(r)
+			add_child(columns_box)
+			set_slot(get_child_count()-1, false, 0, Color(), false, 0, Color())
+			# each column is as wide as its own longest label
+			for col in column_list:
+				var column_label_width : float = 0.0
+				for r in col.get_children():
+					if r.get_child_count() > 1 and label_text_widths.has(r.get_child(1)):
+						column_label_width = max(column_label_width, label_text_widths[r.get_child(1)])
+				column_label_width = min(MAX_PARAM_LABEL_WIDTH, column_label_width)
+				for r in col.get_children():
+					if r.get_child_count() > 1:
+						r.get_child(0).custom_minimum_size.x = 0
+						r.get_child(1).custom_minimum_size.x = column_label_width
+			# the focus chain was built from paths that moved with the rows
+			var focus_list : Array = controls.values()
+			for i in range(focus_list.size()):
+				var next_control : Control = focus_list[(i+1) % focus_list.size()]
+				focus_list[i].focus_next = next_control.get_path()
+				next_control.focus_previous = focus_list[i].get_path()
 	
 	# Outputs
 	var outputs = generator.get_output_defs()
@@ -682,6 +742,30 @@ func update_node() -> void:
 		hsizer = get_child(i)
 		if hsizer.get_child_count() == 0:
 			hsizer.custom_minimum_size.y = minimum_line_height if !generator.minimized else 12
+		# Custom (C11): in column layout the port rows are free, so they name the outputs
+		if use_columns and !generator.minimized and output.has("shortdesc") and output.shortdesc != "":
+			hsizer.custom_minimum_size.y = minimum_line_height
+			var output_label : Label = Label.new()
+			output_label.text = output.shortdesc
+			output_label.theme_type_variation = "MM_NodePropertyLabel"
+			output_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			output_label.size_flags_horizontal = SIZE_EXPAND | SIZE_FILL
+			hsizer.add_child(output_label)
+	
+	# Custom (C11): in column layout the port rows are free, so inputs show their names too
+	if use_columns and !generator.minimized:
+		for i in range(inputs.size()):
+			if typeof(inputs[i]) == TYPE_DICTIONARY and inputs[i].has("shortdesc") and inputs[i].shortdesc != "" and i < get_child_count():
+				var input_row : Control = get_child(i)
+				if input_row.get_child_count() > 0:
+					var input_label : Label = Label.new()
+					input_label.text = inputs[i].shortdesc
+					input_label.theme_type_variation = "MM_NodePropertyLabel"
+					var placeholder : Node = input_row.get_child(0)
+					input_row.remove_child(placeholder)
+					placeholder.free()
+					input_row.add_child(input_label)
+					input_row.move_child(input_label, 0)
 	
 	# Edit buttons
 	if generator.is_editable():

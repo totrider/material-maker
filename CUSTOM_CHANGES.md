@@ -67,6 +67,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** when a boolean parameter is the first row after a section header (C7), the remaining rows of that section are hidden while it is off and the node shrinks; switching it on shows them again. Rows that carry an input or output port are never hidden. Booleans elsewhere do not fold anything.
 - **Checked:** built the real node UI for a part with sections off-screen (SceneTree script with a stand-in GraphEdit) and rendered it with a feature on and off: the section's rows disappear and the node gets shorter. In the app: pending.
 
+### C11. Parameters of a node in columns
+- **Files:** `addons/material_maker/engine/nodes/gen_remote.gd` (`get_parameter_defs`, the `"section"` widget passes on `column`) and `material_maker/nodes/generic/generic.gd`, in `update_node` (`use_columns`, `column_starts`, the `Columns` row, output labels).
+- **Problem:** a part with many parameters (80 in one node) became one very tall list with no overview.
+- **Change:** a section widget (C7) may carry `"column": true`. If any section of a node does, the node is laid out in columns: the port rows stay on top on their own (inputs show their short description on the left, outputs on the right), and all parameter rows move into one wide row holding one column per marked section (a column runs until the next marked section, sections are never split, each column is as wide as its own longest label). The focus chain is rebuilt after the move. Nodes without a marked section are built exactly as before; the stock app ignores the key and shows one list.
+- **Checked:** built the real node UI off-screen (SceneTree script with a stand-in GraphEdit) for a part with 4 columns and for a part without columns (unchanged size and look); headless export of the graph is pixel-identical. In the app: pending.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.

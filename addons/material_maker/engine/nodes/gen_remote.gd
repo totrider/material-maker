@@ -115,6 +115,9 @@ func get_parameter_defs() -> Array:
 			"section":
 				# Custom (C7): a header row without a value, used to group parameters
 				p = { name=w.name, label=w.label, type="section", default=0 }
+				# Custom (C11): this section starts a new column in the node
+				if w.has("column") and w.column:
+					p.column = true
 			_:
 				print("Unsupported widget of type "+str(w.type))
 				break
