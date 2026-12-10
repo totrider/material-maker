@@ -67,9 +67,13 @@ func set_shader_ext(string : String, output_textures_desc : Array[Dictionary] = 
 	shader = do_compile_shader(rd, { compute=string }, replaces)
 	return shader.is_valid()
 
-func set_parameters_from_shadercode(shader_code : MMGenBase.ShaderCode, parameters_as_constants : bool = false):
+func set_parameters_from_shadercode(shader_code : MMGenBase.ShaderCode, parameters_as_constants : bool = false, globals_string : String = ""):
+	# The globals string depends only on the shader code, so it is built once (it used to be rebuilt for every uniform).
+	if globals_string == "":
+		globals_string = shader_code.get_globals_string(shader_code.defs+shader_code.code+shader_code.output_values.rgba)
+	var searched : Array[String] = [ globals_string, shader_code.defs, shader_code.code, shader_code.output_values.rgba ]
 	for u in shader_code.uniforms:
-		for c in [ shader_code.get_globals_string(shader_code.defs+shader_code.code+shader_code.output_values.rgba), shader_code.defs, shader_code.code, shader_code.output_values.rgba ]:
+		for c in searched:
 			if c.find(u.name) != -1:
 				var type : String = u.type
 				if u.size > 0:
@@ -80,8 +84,9 @@ func set_parameters_from_shadercode(shader_code : MMGenBase.ShaderCode, paramete
 func set_shader_from_shadercode_ext(shader_template : String, shader_code : MMGenBase.ShaderCode, output_textures_desc : Array[Dictionary], extra_parameters : Array[Dictionary] = [], parameters_as_constants : bool = false, extra_output_parameters : Array[Dictionary] = []) -> bool:
 	var replaces : Dictionary = {}
 	
+	var globals_string : String = shader_code.get_globals_string(shader_code.defs+shader_code.code+shader_code.output_values.rgba)
 	clear()
-	set_parameters_from_shadercode(shader_code, parameters_as_constants)
+	set_parameters_from_shadercode(shader_code, parameters_as_constants, globals_string)
 	for p in extra_parameters:
 		add_parameter_or_texture(p.name, p.type, p.value, p.array_size if p.has("array_size") else 0)
 	
@@ -89,7 +94,7 @@ func set_shader_from_shadercode_ext(shader_template : String, shader_code : MMGe
 		add_output_parameter(p.name, p.type, p.array_size if p.has("array_size") else 0)
 	
 	replaces["@COMMON_SHADER_FUNCTIONS"] = preload("res://addons/material_maker/shader_functions.tres").text
-	replaces["@GLOBALS"] = shader_code.get_globals_string(shader_code.defs+shader_code.code+shader_code.output_values.rgba)
+	replaces["@GLOBALS"] = globals_string
 	replaces["@DEFINITIONS"] = shader_code.defs
 	replaces["@CODE"] = shader_code.code
 	replaces["@OUTPUT_VALUE"] = shader_code.output_values.rgba

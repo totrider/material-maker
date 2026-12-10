@@ -73,6 +73,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** a section widget (C7) may carry `"column": true`. If any section of a node does, the node is laid out in columns: the port rows stay on top on their own (inputs show their short description on the left, outputs on the right), and all parameter rows move into one wide row holding one column per marked section (a column runs until the next marked section, sections are never split, each column is as wide as its own longest label). The focus chain is rebuilt after the move. Nodes without a marked section are built exactly as before; the stock app ignores the key and shows one list.
 - **Checked:** built the real node UI off-screen (SceneTree script with a stand-in GraphEdit) for a part with 4 columns and for a part without columns (unchanged size and look); headless export of the graph is pixel-identical. In the app: pending.
 
+### C12. Buffer shader setup no longer rebuilds the globals string per uniform (speed)
+- **File:** `addons/material_maker/engine/pipeline/compute_shader.gd` (`set_parameters_from_shadercode` gets an optional `globals_string`; `set_shader_from_shadercode_ext` builds it once and reuses it for the parameters and for `@GLOBALS`).
+- **Problem:** `set_parameters_from_shadercode` called `shader_code.get_globals_string(...)` inside the loop over uniforms, so every buffer (re)compile cost uniforms x globals work in GDScript. Profiled on a graph of two composited materials (382 nodes, 182 buffer shaders): 77 s of a 100 s headless export. Compiling the GLSL, creating pipelines and rendering together took about 4 s. Every graph edit that changes a buffer's code (a Switch or Enabled toggle, rewiring) pays this again for each affected buffer, hence minutes of freezing in the app.
+- **Change:** the globals string is computed once per shader and reused. Other callers (painter) keep the old signature.
+- **Checked (2026-12-10):** headless export of `Sandbox\Vine_Over_Metal_Test_01`: 100 s to 22 s; all seven output images pixel-identical to before.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.
