@@ -85,6 +85,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** the RID goes onto a mutex-protected list; one deferred flush (or the next render job) frees the whole list on the render thread.
 - **Checked (2026-12-10):** headless export of `Sandbox\Vine_Over_Metal_Test_01`: 21.9 s to 15.7 s (100 s before C12); all seven images pixel-identical.
 
+### C14. A buffer skips recompiling a shader that did not change (speed)
+- **File:** `addons/material_maker/engine/nodes/gen_buffer.gd` (`do_update_shader`, new `get_shader_signature`, `last_shader_signature`).
+- **Problem:** every buffer generated and compiled its shader twice on load (once from `_ready`, once from the deferred update after the sources are connected), the second time with identical code (82 buffers, 169 generations).
+- **Change:** a SHA-1 of the generated code (defs, code, outputs, globals, uniforms with values, 32-bit flag) is kept after each successful compile; if the next generation has the same signature, nothing is recompiled and the buffer is not invalidated. Any real change (different code, uniform name or value) compiles as before.
+- **Checked (2026-12-10):** headless export of `Sandbox\Vine_Over_Metal_Test_01`: 16.0 s to 15.0 s, all seven images pixel-identical. Not yet tried in the app.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.

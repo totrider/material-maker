@@ -90,6 +90,21 @@ func set_parameter(n : String, v) -> void:
 			mm_deps.dependency_update(param_name, param_value)
 	super.set_parameter(n, v)
 
+var last_shader_signature : String = ""
+
+func get_shader_signature(source : ShaderCode, f32 : bool) -> String:
+	var parts : PackedStringArray = PackedStringArray()
+	parts.append(source.defs)
+	parts.append(source.code)
+	parts.append(source.output_type)
+	parts.append(str(source.output_values))
+	parts.append(str(f32))
+	for g in source.globals:
+		parts.append(g.code)
+	for u in source.uniforms:
+		parts.append("%s %s %d %s" % [ u.name, u.type, u.size, str(u.value) ])
+	return "".join(parts).sha1_text()
+
 var updating_shader : bool = false
 func update_shader() -> void:
 	if ! updating_shader:
@@ -112,6 +127,12 @@ func do_update_shader() -> void:
 	var f32 = false
 	if version == VERSION_COMPLEX:
 		f32 = get_parameter("f32")
+	# Custom (C14): the same shader is often generated twice (once in _ready, once from the deferred update after
+	# the sources are connected). If nothing in it changed since the last successful compile, keep what we have.
+	var signature : String = get_shader_signature(source, f32)
+	if signature == last_shader_signature:
+		return
+	last_shader_signature = ""
 	var shader_status : bool = await shader_compute.set_shader_from_shadercode(source, f32)
 	if shader_status:
 		var new_is_greyscale = ((shader_compute.get_texture_type() & 1) == 0)
@@ -121,6 +142,7 @@ func do_update_shader() -> void:
 			if version == VERSION_OLD:
 				notify_output_change(1)
 		await mm_deps.buffer_create_compute_material("o%d_tex" % get_instance_id(), shader_compute)
+		last_shader_signature = signature
 		mm_deps.update()
 	else:
 		print("buffer is invalid")
