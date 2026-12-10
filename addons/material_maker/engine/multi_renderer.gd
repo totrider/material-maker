@@ -121,10 +121,41 @@ var rendering_thread_working : bool = false
 var rendering_device : RenderingDevice
 var rendering_device_user = null
 
+# Custom (C13): textures that are no longer used are not freed through a render-thread round trip each
+# (a round trip waits for at least one frame); their RIDs are queued here and freed in one go by the render thread.
+var pending_free_mutex : Mutex = Mutex.new()
+var pending_free : Array = []
+var free_flush_scheduled : bool = false
+
+func queue_free_rid(rid : RID, rd : RenderingDevice) -> void:
+	if not rid.is_valid() or rd == null or rendering_thread == null:
+		return
+	pending_free_mutex.lock()
+	pending_free.append([ rid, rd ])
+	var need_flush : bool = not free_flush_scheduled
+	free_flush_scheduled = true
+	pending_free_mutex.unlock()
+	if need_flush:
+		flush_free_rids.call_deferred()
+
+func flush_free_rids() -> void:
+	await thread_run(in_thread_drain_free)
+
+func in_thread_drain_free() -> void:
+	pending_free_mutex.lock()
+	var list : Array = pending_free
+	pending_free = []
+	free_flush_scheduled = false
+	pending_free_mutex.unlock()
+	for e in list:
+		if e[0].is_valid():
+			e[1].free_rid(e[0])
+
 func thread_loop():
 	while true:
 		rendering_semaphore.wait()
 		rendering_mutex.lock()
+		in_thread_drain_free()
 		var running : bool = rendering_thread_running
 		if not running:
 			rendering_mutex.unlock()

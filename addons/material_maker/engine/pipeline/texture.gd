@@ -18,7 +18,7 @@ func _notification(what : int) -> void:
 	match what:
 		NOTIFICATION_PREDELETE:
 			if mm_renderer:
-				await mm_renderer.thread_run(in_thread_free_rid, [rid, rd])
+				mm_renderer.queue_free_rid(rid, rd)
 
 static func in_thread_free_rid(texture_rid, rendering_device):
 	if texture_rid.is_valid():

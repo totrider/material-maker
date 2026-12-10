@@ -79,6 +79,12 @@ This is a fork of Material Maker (https://github.com/RodZill4/material-maker, MI
 - **Change:** the globals string is computed once per shader and reused. Other callers (painter) keep the old signature.
 - **Checked (2026-12-10):** headless export of `Sandbox\Vine_Over_Metal_Test_01`: 100 s to 22 s; all seven output images pixel-identical to before.
 
+### C13. Unused textures are freed in batches, not one render-thread round trip each (speed)
+- **Files:** `addons/material_maker/engine/multi_renderer.gd` (new `queue_free_rid`, `flush_free_rids`, `in_thread_drain_free`; the render thread also drains the queue before every job) and `addons/material_maker/engine/pipeline/texture.gd` (`NOTIFICATION_PREDELETE` queues the RID).
+- **Problem:** every `MMTexture` that was dropped called `thread_run` to free its RID. Each call is serialised with renders and waits at least one frame. A load of two composited materials made 1134 render-thread calls, of which only 95 were renders; the render phase ran at about 100 frames a second, so it took about 11 s, almost all of it waiting for frames.
+- **Change:** the RID goes onto a mutex-protected list; one deferred flush (or the next render job) frees the whole list on the render thread.
+- **Checked (2026-12-10):** headless export of `Sandbox\Vine_Over_Metal_Test_01`: 21.9 s to 15.7 s (100 s before C12); all seven images pixel-identical.
+
 ## Running
 - **App (GUI):** `Godot_v4.7.2-stable_win64.exe --path <this folder>`.
 - **Headless export:** run the console build of Godot with this folder as the working directory: `Godot_v4.7.2-stable_win64_console.exe --export-material --target <Unity|Godot|Blender> -o <output dir> <file.ptex>`. Files written by Export nodes are named by their Filename field.
